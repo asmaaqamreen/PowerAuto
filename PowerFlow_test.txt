@@ -1,0 +1,191 @@
+Here's a handoff summary you can give another AI model.
+Power Automate Project: Password Expiry Email Parser
+Goal
+Build a Power Automate flow that automatically extracts password-expiry records from emails and inserts them into Excel.
+Requirements:
+•	Subject line should NOT be used because it may change.
+•	Ignore email headers (From, To, Sent, Subject).
+•	Ignore images and CID references.
+•	Ignore email footer/instructions.
+•	Handle 1, 10, or 100+ records in the same email.
+•	Extract: 
+o	ID
+o	Directory
+o	Expiration Date
+o	Password Reset Link
+•	Create one Excel row per record.
+•	Use only standard Power Automate connectors if possible.
+________________________________________
+Email Structure
+The incoming email is HTML.
+A test confirmed that the email contains a real HTML table.
+Example structure:
+<tr>
+<td>ID</td>
+<td>Directory</td>
+<td>Expiration Date</td>
+<td>Password Reset Link</td>
+</tr>
+
+<tr>
+<td>ESS</td>
+<td>NWI</td>
+<td>24-JUL-2026</td>
+<td>NWIEPILOT password reset</td>
+</tr>
+
+<tr>
+<td>ESSCATS</td>
+<td>NWIE</td>
+<td>24-JUL-2026</td>
+<td>NWIE password reset</td>
+</tr>
+
+<tr>
+<td>ESSRSAPIDEPLOY</td>
+<td>NWIE</td>
+<td>22-JUL-2026</td>
+<td>NWIE password reset</td>
+</tr>
+
+<tr>
+<td>PMPTEST</td>
+<td>NWIE</td>
+<td>24-JUL-2026</td>
+<td>NWIE password reset</td>
+</tr>
+``
+ 
+The email also contains:
+Please make plans ...
+You are receiving this email ...
+Technology Service Desk ...
+Password tips ...
+ 
+These sections must be ignored.
+________________________________________
+Work Done So Far
+Trigger
+Current trigger tested:
+When a new email arrives (V3)
+Folder:
+Inbox
+No subject filter.
+________________________________________
+HTML Extraction
+Compose action:
+triggerOutputs()?['body/body']
+Successfully returns full email HTML.
+Action name:
+EmailHTML
+________________________________________
+Test Performed
+Created:
+split(
+outputs('EmailHTML'),
+'<tr'
+)
+Result:
+Array containing HTML table rows.
+Problem:
+The array contains:
+•	data table rows
+•	image rows
+•	footer rows
+•	nested table rows
+So simple split() is insufficient.
+________________________________________
+Important Discovery
+HTML-to-text conversion works but produces noisy output:
+Example:
+ESSCATS
+
+NWIEPILOT
+
+24-JUL-2026
+
+NWIEPILOT password reset
+
+https://dit....
+
+ESSCATS
+
+NWIE
+
+24-JUL-2026
+
+NWIE password reset
+
+https://password....
+The structure is consistent but heavily polluted with:
+[cid:image001]
+[cid:image002]
+blank lines
+forward headers
+footer content
+________________________________________
+Architectural Recommendation
+Preferred approach:
+Email Trigger
+↓
+Raw HTML
+↓
+Extract HTML Table
+↓
+Extract Table Rows
+↓
+Parse Cells
+↓
+Create JSON Records
+↓
+Apply To Each Record
+↓
+Excel Insert
+Avoid:
+Subject filters
+Specific email wording
+Please make plans
+Footer text
+Header text
+Month-specific checks
+________________________________________
+Data Pattern
+Every valid record contains:
+ID
+Directory
+Expiration Date
+Password Reset Link
+Example:
+{
+"ID": "ESSCATS",
+"Directory": "NWIEPILOT",
+"ExpirationDate": "24-JUL-2026",
+"ResetLink": "any dummy link"
+}
+________________________________________
+Excel Structure
+Target Excel columns:
+Instance-No
+ID
+Directory
+Expiration Date
+Password Reset Link
+Jira Status
+Planned Release Status
+Received Date
+Default values:
+Jira Status = open
+Planned Release Status = pending
+Instance number example:
+PWD20260724
+generated from Expiration Date.
+________________________________________
+Constraints
+•	MiniSoup HTML Parser is available but all MiniSoup actions are premium.
+•	Prefer standard connectors only.
+•	User is a beginner and needs detailed step-by-step guidance.
+•	Need a robust solution that survives future email formatting changes.
+•	Focus on extracting table rows only, regardless of surrounding email content.
+Main Question for the Next AI
+Given the above HTML structure and the restriction to mostly standard Power Automate connectors, what is the most reliable method to extract the HTML table rows and convert them into structured records (ID, Directory, Expiration Date, Password Reset Link) before writing them to Excel?
+
